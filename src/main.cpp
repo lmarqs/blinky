@@ -56,7 +56,7 @@ static const Output led{2, HIGH};
 
 static const size_t EEPROM_SIZE = 64;
 
-static BlinkController blink_;
+static BlinkController blink;
 static HttpServer server(80);
 
 // Generated from assets/index.html by `mise run hexdump`.
@@ -65,18 +65,18 @@ static HttpServer server(80);
 // Drive the carrier outputs — the relay and the LED that mirrors it. Routing
 // both through here keeps the LED in lockstep with the relay.
 static void applyOutput() {
-  const bool on = blink_.output().isOn();
+  const bool on = blink.output().isOn();
   relay.write(on);
   led.write(on);
 }
 
 // Report the lamp transition over serial — separate from applyOutput so
 // actuation and observability each have a single reason to change.
-static void logLamp() { Serial.printf("lamp %s\n", blink_.output().name()); }
+static void logLamp() { Serial.printf("lamp %s\n", blink.output().name()); }
 
 // Advance the state machine; on a real transition, drive the outputs and log it.
 static void tick() {
-  if (!blink_.update(millis())) {
+  if (!blink.update(millis())) {
     return;
   }
   applyOutput();
@@ -87,18 +87,18 @@ static void loadSetting() {
   EEPROM.begin(EEPROM_SIZE);
   BlinkSetting s{};
   EEPROM.get(0, s);
-  applyBlinkSetting(s, blink_);
+  applyBlinkSetting(s, blink);
 }
 
 static void saveSetting() {
-  const BlinkSetting s = blinkSettingFrom(blink_);
+  const BlinkSetting s = blinkSettingFrom(blink);
   EEPROM.put(0, s);
   EEPROM.commit();
 }
 
 static void sendStatus() {
   char body[96];
-  statusJson(blink_, body, sizeof(body));
+  statusJson(blink, body, sizeof(body));
   server.send(200, "application/json", body);
 }
 
@@ -128,12 +128,12 @@ static void respondToCommand(BlinkOutcome outcome, const char* errorBody) {
 }
 
 static void handleMode() {
-  respondToCommand(applyMode(blink_, server.arg("mode").c_str(), millis()),
+  respondToCommand(applyMode(blink, server.arg("mode").c_str(), millis()),
                    "{\"error\":\"mode must be blink|on|off\"}");
 }
 
 static void handlePeriod() {
-  respondToCommand(applyPeriod(blink_, server.arg("period").c_str(), millis()),
+  respondToCommand(applyPeriod(blink, server.arg("period").c_str(), millis()),
                    "{\"error\":\"period must be a positive integer\"}");
 }
 
